@@ -1,0 +1,27 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /project-images/{userId}/{projectId}.jpg {
+      // Public images are readable only when the corresponding project is public.
+      allow read: if firestore.get(
+        /databases/(default)/documents/artifacts/ar-studio-app/public/data/ar_projects/$(projectId)
+      ).data.isPublic == true;
+
+      // Uploads are authenticated, scoped to the caller's UID, and validated
+      // by Firebase Storage's trusted request metadata.
+      allow write: if request.auth != null
+                   && request.auth.uid == userId
+                   && projectId.matches('proj-[A-Za-z0-9-]{10,100}')
+                   && request.resource.size <= 10 * 1024 * 1024
+                   && request.resource.contentType == 'image/jpeg';
+
+      allow delete: if request.auth != null
+                    && request.auth.uid == userId;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
